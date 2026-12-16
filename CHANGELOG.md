@@ -17,6 +17,14 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Firefox on Linux now finds profiles that Firefox 147 and later create under
+  `$XDG_CONFIG_HOME/mozilla/firefox` (`~/.config/mozilla/firefox` by default)
+  when `~/.mozilla/firefox` does not exist, and the Flatpak equivalent under
+  `~/.var/app/org.mozilla.firefox/config/mozilla/firefox`. Each XDG root ranks
+  after its legacy `.mozilla` root, as Firefox itself prefers the legacy
+  directory when it exists. A relative `XDG_CONFIG_HOME` is now ignored in
+  favor of `~/.config`, as the XDG Base Directory spec requires, instead of
+  resolving against the calling process's working directory.
 - Hosted claimed-browser cookie seeding no longer loses a run to a single
   stalled attempt. A branded fork that accepts the DevTools connection but
   never navigates now gets a bounded number of fresh corpus targets against the

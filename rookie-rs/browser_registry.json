@@ -1769,11 +1769,25 @@
             "priority": 20
           },
           {
+            "root_id": "firefox-xdg",
+            "template": "{xdg_config_home}/mozilla/firefox",
+            "channel": "stable",
+            "discovery": "mozilla_profiles_ini",
+            "priority": 25
+          },
+          {
             "root_id": "firefox-flatpak",
             "template": "{home}/.var/app/org.mozilla.firefox/.mozilla/firefox",
             "channel": "stable",
             "discovery": "mozilla_profiles_ini",
             "priority": 30
+          },
+          {
+            "root_id": "firefox-flatpak-xdg",
+            "template": "{home}/.var/app/org.mozilla.firefox/config/mozilla/firefox",
+            "channel": "stable",
+            "discovery": "mozilla_profiles_ini",
+            "priority": 35
           }
         ],
         "capabilities": {

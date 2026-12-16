@@ -41,20 +41,51 @@ fn linux_system_context_discovers_config_roots_without_home() {
     1
   );
 
-  // A `{home}`-only template (Firefox's Linux roots) resolves to absence,
-  // not a partial path rooted at nothing.
+  // A `{home}`-only template (Firefox's other Linux roots) resolves to
+  // absence, not a partial path rooted at nothing. Firefox's XDG root is the
+  // one that still resolves, through XDG_CONFIG_HOME alone.
   let registry = embedded_registry().expect("registry");
   let firefox = browser_definition(registry, context.platform, "firefox").expect("Firefox");
   for root in &firefox.roots {
-    assert!(
-      context.resolve_template(&root.template).is_none(),
-      "a {{home}}-rooted template must resolve to absence without HOME"
-    );
+    let resolved = context.resolve_template(&root.template);
+    if root.template.starts_with("{home}") {
+      assert!(
+        resolved.is_none(),
+        "a {{home}}-rooted template must resolve to absence without HOME"
+      );
+    } else {
+      let resolved = resolved.expect("an XDG-rooted template resolves without HOME");
+      assert!(resolved.base.starts_with(&xdg_config_home));
+    }
   }
   assert!(discover_gecko_with_context(&context, "firefox")
     .expect("Firefox discovery without HOME is absence, not an error")
     .profiles
     .is_empty());
+  let firefox_root = xdg_config_home.join("mozilla/firefox");
+  seed_empty_gecko_database(&firefox_root.join("Profiles/xdg"));
+  std::fs::write(
+    firefox_root.join("profiles.ini"),
+    "[Profile0]\nName=xdg\nPath=Profiles/xdg\nDefault=1\n",
+  )
+  .expect("write profiles.ini");
+  assert_eq!(
+    discover_gecko_with_context(&context, "firefox")
+      .expect("discover Firefox from XDG_CONFIG_HOME")
+      .profiles
+      .len(),
+    1
+  );
+}
+
+#[test]
+fn linux_system_context_without_home_rejects_relative_xdg_config_home() {
+  // A relative XDG_CONFIG_HOME is ignored, so it cannot replace HOME.
+  let env = BTreeMap::from([(
+    OsString::from("XDG_CONFIG_HOME"),
+    OsString::from("relative/config"),
+  )]);
+  assert!(DiscoveryContext::from_system_env(PlatformId::Linux, env).is_err());
 }
 
 /// Every macOS root, for every registered browser, is `{home}`-rooted —
