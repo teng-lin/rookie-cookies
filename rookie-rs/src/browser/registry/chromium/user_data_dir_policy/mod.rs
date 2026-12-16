@@ -81,6 +81,9 @@ pub(crate) enum UserDataDirPolicySource {
   /// Fixed raw values keyed by canonical browser id. Tests and any context
   /// that must not observe the host's policy use this.
   Fixed(BTreeMap<String, String>),
+  /// A policy store whose every read fails.
+  #[cfg(test)]
+  Unreadable,
 }
 
 impl UserDataDirPolicySource {
@@ -97,6 +100,8 @@ impl UserDataDirPolicySource {
     match self {
       Self::System => platform::read_policy(location),
       Self::Fixed(values) => Ok(values.get(browser_id).cloned()),
+      #[cfg(test)]
+      Self::Unreadable => Err(anyhow::anyhow!("injected policy read failure")),
     }
   }
 }

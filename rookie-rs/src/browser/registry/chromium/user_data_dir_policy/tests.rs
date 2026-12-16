@@ -434,3 +434,22 @@ fn an_unusable_policy_never_makes_an_absent_browser_fail() {
     super::super::profiles_for_listing("chrome", discovery).expect("absent, not failed");
   assert!(profiles.is_empty());
 }
+
+#[test]
+fn an_unreadable_policy_store_is_reported_and_the_defaults_still_apply() {
+  let temp = TempDir::new("user-data-dir-policy-unreadable");
+  let platform = PlatformId::current().expect("supported host platform");
+  let (_, mut context) = policy_context(&temp, None);
+  context.user_data_dir_policy = UserDataDirPolicySource::Unreadable;
+  let default_root = super::super::super::test_seams::channel_root(&context, "stable");
+  seed_cookie(&default_root.join("Default"), true, "default", "value");
+
+  let discovery = discover_browser_with_context(&context, "chrome").expect("discover Chrome");
+  assert!(!discovery.profiles().is_empty());
+  let failures = discovery
+    .issues
+    .iter()
+    .filter(|issue| issue.code == "user_data_dir_policy_read_failed")
+    .count();
+  assert_eq!(failures, usize::from(platform != PlatformId::Linux));
+}
