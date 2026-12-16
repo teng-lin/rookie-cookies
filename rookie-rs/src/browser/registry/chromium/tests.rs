@@ -2568,6 +2568,7 @@ fn windows_legacy_chromium_requires_readable_valid_local_state_before_query() {
     platform: context.platform,
     home: context.home.clone(),
     env: context.env.clone(),
+    user_data_dir_policy: context.user_data_dir_policy.clone(),
     fs: TestDiscoveryFs {
       denied_read_to_string: Some(canonical_local_state),
       ..TestDiscoveryFs::default()

@@ -523,6 +523,8 @@ pub(crate) struct DiscoveryContext<F> {
   platform: PlatformId,
   home: Option<PathBuf>,
   env: BTreeMap<OsString, OsString>,
+  /// Where Chromium `UserDataDir` policy values come from.
+  user_data_dir_policy: chromium::UserDataDirPolicySource,
   fs: F,
 }
 
@@ -583,7 +585,11 @@ impl DiscoveryContext<RealDiscoveryFs> {
     let platform = PlatformId::current()?;
     #[cfg(test)]
     if let Some(env) = ENV_OVERRIDE.with(|cell| cell.borrow().clone()) {
-      return Self::from_system_env(platform, env);
+      // An injected environment stands for a hypothetical host, so the real
+      // host's policy store must not leak into it.
+      let mut context = Self::from_system_env(platform, env)?;
+      context.user_data_dir_policy = chromium::UserDataDirPolicySource::none();
+      return Ok(context);
     }
     let env: BTreeMap<OsString, OsString> = std::env::vars_os().collect();
     Self::from_system_env(platform, env)
@@ -629,6 +635,7 @@ impl DiscoveryContext<RealDiscoveryFs> {
       platform,
       home,
       env,
+      user_data_dir_policy: chromium::UserDataDirPolicySource::System,
       fs: RealDiscoveryFs,
     })
   }

@@ -30,6 +30,10 @@ use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 
+mod user_data_dir_policy;
+
+pub(super) use user_data_dir_policy::UserDataDirPolicySource;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum LegacyChromiumProfileLayout {
   #[default]
@@ -663,13 +667,21 @@ fn discover_browser_with_context_and_selection<F: DiscoveryFs>(
     bail!("browser {browser_id:?} is not a Chromium browser")
   }
 
-  let mut roots: Vec<&InstallationRoot> = definition.roots.iter().collect();
-  roots.sort_by(|left, right| {
+  let mut discovery = ChromiumDiscovery::default();
+  // A `UserDataDir` policy moves the browser's data, and the browser obeys it
+  // over any command line, so its directory outranks every registry root.
+  let policy_root = user_data_dir_policy::policy_root(context, definition, &mut discovery.issues);
+  let mut roots: Vec<(&InstallationRoot, Option<&Path>)> =
+    definition.roots.iter().map(|root| (root, None)).collect();
+  roots.sort_by(|(left, _), (right, _)| {
     left
       .priority
       .cmp(&right.priority)
       .then_with(|| left.root_id.cmp(&right.root_id))
   });
+  if let Some((root, path)) = &policy_root {
+    roots.insert(0, (root, Some(path.as_path())));
+  }
   // The legacy path tables expanded one path template over every channel
   // before moving to the next template. The registry represents that order as
   // contiguous channel groups; a repeated channel starts the next group.
@@ -677,22 +689,34 @@ fn discover_browser_with_context_and_selection<F: DiscoveryFs>(
   let mut channels_in_group = HashSet::new();
   let roots = roots
     .into_iter()
-    .map(|root| {
+    .map(|(root, fixed_path)| {
       if !channels_in_group.insert(root.channel.as_str()) {
         legacy_root_group = legacy_root_group.saturating_add(1);
         channels_in_group.clear();
         channels_in_group.insert(root.channel.as_str());
       }
-      (root, root.legacy_priority.unwrap_or(legacy_root_group))
+      (
+        root,
+        fixed_path,
+        root.legacy_priority.unwrap_or(legacy_root_group),
+      )
     })
     .collect::<Vec<_>>();
-  let mut discovery = ChromiumDiscovery::default();
   let mut seen_installations = HashSet::new();
   let mut seen_profiles = HashSet::new();
-  for (root, legacy_priority) in roots {
-    let Some(resolved_root) = context.resolve_template_for_selection(&root.template, selection)
-    else {
-      continue;
+  for (root, fixed_path, legacy_priority) in roots {
+    // A policy path is already expanded and validated. It is used verbatim,
+    // never as a template or glob, so a `{`, `*` or `[` in a directory name
+    // stays literal.
+    let resolved_root = match fixed_path {
+      Some(path) => super::ResolvedRoot {
+        base: path.to_path_buf(),
+        suffix: String::new(),
+      },
+      None => match context.resolve_template_for_selection(&root.template, selection) {
+        Some(resolved_root) => resolved_root,
+        None => continue,
+      },
     };
     let mut expansion = match context
       .fs

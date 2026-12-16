@@ -17,6 +17,17 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Chromium profile discovery honors the `UserDataDir` enterprise policy for
+  Chrome, Edge, Brave and Chromium on Windows (HKLM, then HKCU
+  `SOFTWARE\Policies\...`) and macOS (forced managed preferences). The policy
+  directory is ranked ahead of the default roots. Supported directory variables
+  are expanded (Windows: `${local_app_data}`, `${roaming_app_data}`,
+  `${global_app_data}`, `${profile}`, `${user_name}`; macOS: `${users}`,
+  `${documents}`, `${user_name}`); a value with any other variable, or one that
+  is not a plain absolute path after expansion (relative, `..`, device
+  namespace, alternate stream), is skipped with a
+  `user_data_dir_policy_rejected` discovery warning. (#93)
+
 - Hosted claimed-browser cookie seeding no longer loses a run to a single
   stalled attempt. A branded fork that accepts the DevTools connection but
   never navigates now gets a bounded number of fresh corpus targets against the

@@ -904,6 +904,7 @@ mod tests {
       platform: super::super::PlatformId::Macos,
       home: Some(home),
       env: BTreeMap::new(),
+      user_data_dir_policy: super::super::chromium::UserDataDirPolicySource::none(),
       fs: super::super::RealDiscoveryFs,
     };
     let clock = crate::common::deadline::SystemClock;
@@ -973,6 +974,7 @@ mod tests {
       platform: super::super::PlatformId::Macos,
       home: Some(home),
       env: BTreeMap::new(),
+      user_data_dir_policy: super::super::chromium::UserDataDirPolicySource::none(),
       fs: CanonicalizeDeniedFs {
         denied: HashSet::from([library.clone()]),
       },
@@ -1007,6 +1009,7 @@ mod tests {
       platform: super::super::PlatformId::Macos,
       home: Some(home),
       env: BTreeMap::new(),
+      user_data_dir_policy: super::super::chromium::UserDataDirPolicySource::none(),
       fs: CanonicalizeDeniedFs {
         denied: HashSet::from([cookie_dir.clone()]),
       },
@@ -1463,6 +1466,7 @@ mod tests {
       platform: super::super::PlatformId::Macos,
       home: Some(home),
       env: BTreeMap::new(),
+      user_data_dir_policy: super::super::chromium::UserDataDirPolicySource::none(),
       fs: super::super::RealDiscoveryFs,
     };
     let clock = ManualClock::default();
@@ -1505,6 +1509,7 @@ mod tests {
       platform: super::super::PlatformId::Macos,
       home: Some(home),
       env: BTreeMap::new(),
+      user_data_dir_policy: super::super::chromium::UserDataDirPolicySource::none(),
       fs: super::super::RealDiscoveryFs,
     };
     let clock = ManualClock::default();

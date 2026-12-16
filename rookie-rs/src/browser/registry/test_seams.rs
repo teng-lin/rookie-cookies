@@ -70,6 +70,7 @@ pub(crate) fn context(platform: PlatformId, home: PathBuf) -> DiscoveryContext<R
     platform,
     home: Some(home),
     env,
+    user_data_dir_policy: super::chromium::UserDataDirPolicySource::none(),
     fs: RealDiscoveryFs,
   }
 }
@@ -93,6 +94,7 @@ pub(crate) fn non_chromium_discovery_with_denied_root(
     platform: context.platform,
     home: context.home.clone(),
     env: context.env.clone(),
+    user_data_dir_policy: context.user_data_dir_policy.clone(),
     fs: MetadataDeniedFs { denied },
   };
   let registry = embedded_registry()?;
@@ -441,6 +443,7 @@ pub(crate) fn with_test_fs(
     platform: context.platform,
     home: context.home,
     env: context.env,
+    user_data_dir_policy: context.user_data_dir_policy,
     fs,
   }
 }
@@ -457,6 +460,7 @@ pub(crate) fn context_for(
       .into_iter()
       .map(|(name, value)| (OsString::from(name), value.into_os_string()))
       .collect(),
+    user_data_dir_policy: super::chromium::UserDataDirPolicySource::none(),
     fs: RealDiscoveryFs,
   }
 }

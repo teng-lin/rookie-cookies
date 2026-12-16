@@ -102,6 +102,22 @@ something else — recheck `Get-MpThreatDetection` for a *new* detection first,
 since some Defender updates re-flag a previously-excluded path's contents
 after a reinstall changes the file's hash.
 
+## Chromium `UserDataDir` policy
+
+When an administrator sets the Chromium `UserDataDir` policy (Windows registry
+policy or macOS managed preferences), discovery reads profiles from the policy
+directory first, then the default roots. Only a safe subset of Chromium's
+directory variables is expanded (see the changelog); a policy value using
+`${documents}` (Windows), `${program_files}`, `${windows}`, `${machine_name}`,
+`${client_name}` or `${session_name}` is skipped and reported as
+`user_data_dir_policy_rejected`.
+
+Known limitation: the Windows App-Bound key path starts the browser with a
+temporary `--user-data-dir`, and Chromium ignores that flag while the policy is
+set. On such machines the App-Bound injection attempt may open the managed
+profile or hand off to a running browser instead of completing; the elevated
+fallback and other decryption tiers are unaffected.
+
 ## macOS Safari permission denied
 
 Recent macOS versions restrict
