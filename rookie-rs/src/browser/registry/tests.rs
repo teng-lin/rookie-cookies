@@ -86,6 +86,41 @@ fn linux_system_context_without_home_rejects_relative_xdg_config_home() {
     OsString::from("relative/config"),
   )]);
   assert!(DiscoveryContext::from_system_env(PlatformId::Linux, env).is_err());
+
+  // Only XDG_CONFIG_HOME is held to the absolute-path rule; an absolute
+  // CHROME_CONFIG_HOME still stands in for HOME beside a relative one.
+  let temp = TempDir::new("linux-context-relative-xdg-chrome-config");
+  let chrome_config = temp.path().join("chrome-config");
+  let env = BTreeMap::from([
+    (
+      OsString::from("XDG_CONFIG_HOME"),
+      OsString::from("relative/config"),
+    ),
+    (
+      OsString::from("CHROME_CONFIG_HOME"),
+      chrome_config.clone().into_os_string(),
+    ),
+  ]);
+  let context = DiscoveryContext::from_system_env(PlatformId::Linux, env)
+    .expect("an absolute CHROME_CONFIG_HOME replaces HOME");
+  assert!(channel_root(&context, "stable").starts_with(&chrome_config));
+}
+
+#[test]
+fn linux_chromium_roots_ignore_relative_xdg_config_home() {
+  let temp = TempDir::new("linux-chromium-relative-xdg");
+  let home = temp.path().join("home");
+  let env = BTreeMap::from([
+    (OsString::from("HOME"), home.clone().into_os_string()),
+    (
+      OsString::from("XDG_CONFIG_HOME"),
+      OsString::from("relative/config"),
+    ),
+  ]);
+  let context =
+    DiscoveryContext::from_system_env(PlatformId::Linux, env).expect("Linux context with HOME");
+  // `{config_home}` falls back through `{xdg_config_home}` to `{home}/.config`.
+  assert!(channel_root(&context, "stable").starts_with(home.join(".config")));
 }
 
 /// Every macOS root, for every registered browser, is `{home}`-rooted —

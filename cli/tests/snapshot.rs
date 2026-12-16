@@ -705,7 +705,9 @@ fn firefox_browser_flag_discovers_a_seeded_profile() {
     ])
     .env("RUST_LOG", "error");
   #[cfg(unix)]
-  command.env("HOME", root.path());
+  command
+    .env("HOME", root.path())
+    .env("XDG_CONFIG_HOME", root.path().join(".config"));
   #[cfg(target_os = "windows")]
   command
     .env("APPDATA", root.path())
