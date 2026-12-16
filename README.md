@@ -126,19 +126,20 @@ install `rookie-cookies` (Node ≥ 22) and run an ES module like this:
 // cookies.mjs — run with: node cookies.mjs
 import { jar, read, toNetscape } from "rookie-cookies";
 
-const url = "https://www.example.com/path/";
+const url = "https://example.com/path/";
 
 // chrome.getCookiesPromised(url, "header", "Profile 2")
 const snapshot = await read({ browser: "chrome", profile: "Profile 2" });
-// Naming the top-level site sends the cookies of a first-party visit to url,
-// including CHIPS-partitioned ones. A bare-URL header(url) rejects with
-// rookieCode "incomplete_send_context" once the profile holds any
-// partitioned cookie, which an everyday Chrome profile often does.
-console.log(snapshot.header({ url, topLevelSite: "https://www.example.com" }));
+// A bare-URL header(url) throws with rookieCode "incomplete_send_context"
+// once the profile holds any CHIPS-partitioned cookie, which an everyday
+// Chrome profile often does. Naming the top-level site answers for a
+// first-party visit. Sites compare by exact scheme and host, so partitioned
+// cookies are sent only when topLevelSite equals their partition site.
+console.log(snapshot.header({ url, topLevelSite: "https://example.com" }));
 
 // chrome.getCookiesPromised(url, "curl") — Netscape cookie-file text.
 // Unlike that call, jar is not URL-filtered: it returns every cookie in the
-// selected profile.
+// default profile (add profile: "Profile 2" to read that profile instead).
 const cookies = await jar({ browser: "chrome" });
 console.log(toNetscape(cookies));
 ```
@@ -146,7 +147,8 @@ console.log(toNetscape(cookies));
 Differences to expect:
 
 - `profile` takes a profile directory name such as `"Default"` or
-  `"Profile 2"`, a display name, or a full profile path; a name that matches
+  `"Profile 2"`, a display name, a full profile path, or the `profileId`
+  (`profile.profileId`) from `await profiles("chrome")`; a value that matches
   no profile, or more than one, rejects instead of guessing. Omit it to get
   the same default-profile choice as the legacy `chrome()` helper.
 - `read` and `jar` never filter by URL. `snapshot.header(...)` applies
