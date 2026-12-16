@@ -585,11 +585,7 @@ impl DiscoveryContext<RealDiscoveryFs> {
     let platform = PlatformId::current()?;
     #[cfg(test)]
     if let Some(env) = ENV_OVERRIDE.with(|cell| cell.borrow().clone()) {
-      // An injected environment stands for a hypothetical host, so the real
-      // host's policy store must not leak into it.
-      let mut context = Self::from_system_env(platform, env)?;
-      context.user_data_dir_policy = chromium::UserDataDirPolicySource::none();
-      return Ok(context);
+      return Self::from_system_env(platform, env);
     }
     let env: BTreeMap<OsString, OsString> = std::env::vars_os().collect();
     Self::from_system_env(platform, env)
@@ -635,7 +631,13 @@ impl DiscoveryContext<RealDiscoveryFs> {
       platform,
       home,
       env,
-      user_data_dir_policy: chromium::UserDataDirPolicySource::System,
+      // Unit tests stand for hypothetical hosts, so the real host's policy
+      // store must never leak into them.
+      user_data_dir_policy: if cfg!(test) {
+        chromium::UserDataDirPolicySource::none()
+      } else {
+        chromium::UserDataDirPolicySource::System
+      },
       fs: RealDiscoveryFs,
     })
   }
@@ -727,6 +729,11 @@ pub(crate) fn is_informational_discovery_issue(code: &str) -> bool {
       | "profile_has_no_cookie_source"
       | "profile_excluded_service_directory"
       | "safari_profile_discovery_degraded"
+      // The browser itself silently falls back to its default directory
+      // when it cannot use the policy, so an unusable policy is a
+      // diagnostic, never the reason a browser counts as failed.
+      | "user_data_dir_policy_read_failed"
+      | "user_data_dir_policy_rejected"
   )
 }
 

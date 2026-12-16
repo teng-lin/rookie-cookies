@@ -148,6 +148,25 @@ impl std::fmt::Display for PolicyRejection {
   }
 }
 
+/// Every directory variable Chromium documents, on any platform.
+const DOCUMENTED_VARIABLES: &[&str] = &[
+  "documents",
+  "local_app_data",
+  "roaming_app_data",
+  "global_app_data",
+  "profile",
+  "program_files",
+  "windows",
+  "user_name",
+  "machine_name",
+  "client_name",
+  "session_name",
+  "users",
+];
+
+/// Stands in for an undocumented variable name in a rejection.
+const UNKNOWN_VARIABLE: &str = "<unknown>";
+
 /// The directory variables expanded on `platform`, in Chromium's order.
 ///
 /// Documented variables missing here are unsupported on purpose:
@@ -199,7 +218,14 @@ pub(super) fn expand_policy_path(
       .ok_or(PolicyRejection::UnterminatedVariable)?;
     let name = &after[..end];
     if !supported.contains(&name) {
-      return Err(PolicyRejection::UnsupportedVariable(name.to_owned()));
+      // Echo only a documented variable name: anything else is arbitrary
+      // policy text, which can name a user, and diagnostics must not carry it.
+      let shown = if DOCUMENTED_VARIABLES.contains(&name) {
+        name
+      } else {
+        UNKNOWN_VARIABLE
+      };
+      return Err(PolicyRejection::UnsupportedVariable(shown.to_owned()));
     }
     if !seen.insert(name) {
       return Err(PolicyRejection::RepeatedVariable(name.to_owned()));

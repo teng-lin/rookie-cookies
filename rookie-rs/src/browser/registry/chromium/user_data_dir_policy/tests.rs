@@ -106,8 +106,13 @@ fn documented_but_unresolved_variables_are_rejected_not_guessed() {
     assert_eq!(windows(&format!(r"${{{name}}}\Chrome")), unsupported(name));
   }
   assert_eq!(macos("/x/${machine_name}"), unsupported("machine_name"));
-  assert_eq!(macos("/x/${home}"), unsupported("home"));
-  assert_eq!(macos("/x/${}"), unsupported(""));
+  // Undocumented names are arbitrary policy text and are never echoed.
+  assert_eq!(macos("/x/${home}"), unsupported(UNKNOWN_VARIABLE));
+  assert_eq!(macos("/x/${}"), unsupported(UNKNOWN_VARIABLE));
+  assert_eq!(
+    windows(r"${C:\Users\alice\secret}"),
+    unsupported(UNKNOWN_VARIABLE)
+  );
 }
 
 #[test]
@@ -407,4 +412,25 @@ fn browsers_without_the_policy_ignore_a_value_keyed_to_them() {
     .issues
     .iter()
     .all(|issue| !issue.code.starts_with("user_data_dir_policy")));
+}
+
+#[test]
+fn an_unusable_policy_never_makes_an_absent_browser_fail() {
+  let temp = TempDir::new("user-data-dir-policy-absent");
+  let (_, context) = policy_context(&temp, Some("${machine_name}/Chrome".to_owned()));
+  let discovery = discover_browser_with_context(&context, "chrome").expect("discover Chrome");
+  assert!(discovery.profiles().is_empty());
+  assert!(discovery
+    .issues
+    .iter()
+    .all(|issue| super::super::super::is_informational_discovery_issue(issue.code)));
+  for code in [
+    "user_data_dir_policy_read_failed",
+    "user_data_dir_policy_rejected",
+  ] {
+    assert!(super::super::super::is_informational_discovery_issue(code));
+  }
+  let profiles =
+    super::super::profiles_for_listing("chrome", discovery).expect("absent, not failed");
+  assert!(profiles.is_empty());
 }

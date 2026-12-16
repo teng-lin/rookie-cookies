@@ -25,8 +25,9 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `${global_app_data}`, `${profile}`, `${user_name}`; macOS: `${users}`,
   `${documents}`, `${user_name}`); a value with any other variable, or one that
   is not a plain absolute path after expansion (relative, `..`, device
-  namespace, alternate stream), is skipped with a
-  `user_data_dir_policy_rejected` discovery warning. (#93)
+  namespace, alternate stream), is skipped with an informational
+  `user_data_dir_policy_rejected` discovery issue and the default roots still
+  apply, as in the browser. (#93)
 
 - Hosted claimed-browser cookie seeding no longer loses a run to a single
   stalled attempt. A branded fork that accepts the DevTools connection but
