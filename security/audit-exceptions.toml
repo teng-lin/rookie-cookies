@@ -7,5 +7,61 @@
 # entry must carry an owner, a rationale, and an ISO-8601 expiry date so an
 # exception cannot silently outlive the reason it was granted.
 #
-# There are no exceptions today: this file is intentionally empty of
-# [[exception]] entries.
+# docs/security.md caps each expiry at 90 days. Every entry below is blocked
+# by the Rust 1.88 MSRV (or has no fixed release at all); re-check each one
+# when it expires or when the MSRV moves.
+
+[[exception]]
+id = "RUSTSEC-2026-0459"
+owner = "@teng-lin"
+expires = "2027-03-15"
+rationale = """
+libsqlite3-sys 0.38.2 bundles SQLite 3.53.2, which can return uninitialized
+page-cache memory when a database is opened with a sibling -wal file of a
+different page size. The fix (libsqlite3-sys >= 0.39) is only reachable
+through rusqlite >= 0.41, which requires Rust 1.89; the workspace supports
+Rust 1.88. Exploiting it needs a crafted database/WAL pair in the browser
+profile being read, and an attacker with write access to that profile can
+already read its cookies directly. Lift when the MSRV reaches 1.89.
+"""
+
+[[exception]]
+id = "RUSTSEC-2026-0370"
+owner = "@teng-lin"
+expires = "2027-03-15"
+rationale = """
+zvariant is unmaintained (merged into zbus 6). It arrives through zbus 5,
+the Linux Secret Service client; zbus 6 requires Rust 1.89 and the
+workspace supports Rust 1.88. No vulnerability is reported. Lift with the
+zbus 6 migration.
+"""
+
+[[exception]]
+id = "RUSTSEC-2026-0371"
+owner = "@teng-lin"
+expires = "2027-03-15"
+rationale = """
+zbus_names is unmaintained (merged into zbus 6). Same path and blocker as
+RUSTSEC-2026-0370: zbus 6 requires Rust 1.89. No vulnerability is reported.
+"""
+
+[[exception]]
+id = "RUSTSEC-2026-0372"
+owner = "@teng-lin"
+expires = "2027-03-15"
+rationale = """
+zvariant_derive is unmaintained (merged into zbus 6). Same path and blocker
+as RUSTSEC-2026-0370: zbus 6 requires Rust 1.89. No vulnerability is
+reported.
+"""
+
+[[exception]]
+id = "RUSTSEC-2026-0543"
+owner = "@teng-lin"
+expires = "2027-03-15"
+rationale = """
+chrono is unmaintained, with no fixed release. It is only a build-time
+dependency of patch-apply, which libesedb-sys uses in its build script; it
+is not linked into any shipped artifact. No vulnerability is reported. Lift
+when libesedb-sys drops it or the advisory is withdrawn.
+"""
