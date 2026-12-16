@@ -22,9 +22,12 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   when `~/.mozilla/firefox` does not exist, and the Flatpak equivalent under
   `~/.var/app/org.mozilla.firefox/config/mozilla/firefox`. Each XDG root ranks
   after its legacy `.mozilla` root, as Firefox itself prefers the legacy
-  directory when it exists. A relative `XDG_CONFIG_HOME` is now ignored in
-  favor of `~/.config`, as the XDG Base Directory spec requires, instead of
-  resolving against the calling process's working directory.
+  directory when it exists.
+- Linux discovery now ignores a relative `XDG_CONFIG_HOME` and uses
+  `~/.config`, as the XDG Base Directory spec requires, instead of resolving it
+  against the calling process's working directory. This applies to every
+  `$XDG_CONFIG_HOME` root, including the Chromium-family ones, and a relative
+  value no longer stands in for a missing `HOME`.
 - Hosted claimed-browser cookie seeding no longer loses a run to a single
   stalled attempt. A branded fork that accepts the DevTools connection but
   never navigates now gets a bounded number of fresh corpus targets against the

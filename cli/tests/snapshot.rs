@@ -135,8 +135,13 @@ fn run_rookie_with_info_logs(args: &[&str]) -> std::process::Output {
 fn isolated_browser_command(root: &Path) -> Command {
   let mut command = Command::new(ROOKIE_BIN);
   command.env("RUST_LOG", "error");
+  // XDG_CONFIG_HOME roots (Chromium family, Firefox 147+) must not escape to
+  // the host's real config directory.
   #[cfg(unix)]
-  command.env("HOME", root);
+  command
+    .env("HOME", root)
+    .env("XDG_CONFIG_HOME", root.join(".config"))
+    .env_remove("CHROME_CONFIG_HOME");
   #[cfg(target_os = "windows")]
   command
     .env("APPDATA", root)
