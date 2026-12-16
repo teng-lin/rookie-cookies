@@ -66,7 +66,7 @@ Cookie extraction has a lot of open-source options. Most are single-language
 scripts that shell out to a system credential tool per lookup, and most stop
 at Chrome's legacy `v10`/DPAPI cookies. Checked against source on 2026-08-22:
 
-| | **rookie-cookies** | pycookiecheat | get-cookie | chrome-cookies-secure | yt-dlp `cookies.py` | HackBrowserData |
+| | **rookie-cookies** | [pycookiecheat][pycookiecheat] | [get-cookie][get-cookie] | [chrome-cookies-secure][chrome-cookies-secure] | [yt-dlp `cookies.py`][yt-dlp-cookies] | [HackBrowserData][hackbrowserdata] |
 | --- | --- | --- | --- | --- | --- | --- |
 | Browsers | 25, incl. Safari, IE, Zen, Cachy, Octo, Cốc Cốc, Yandex, Arc, DuckDuckGo, Avast, QQ, 360, Sogou, DC Browser | Chrome family + Firefox only | 11 Chromium/Gecko + Safari | Chrome only | 7 Chromium forks + Firefox + Safari | 19, incl. Safari, QQ, 360, Sogou, DC Browser; no IE, Zen, Cachy, Octo, LibreWolf |
 | Bindings | Rust, Python, Node, CLI | Python only | Node/TS only | Node only | Python only, and not a published library surface | Go only, CLI binary — not designed for embedding |
@@ -102,6 +102,64 @@ independent implementation with its own test suite and its own release
 cadence. If your stack touches more than one of these languages,
 rookie-cookies means one codebase to evaluate and keep current instead of
 several.
+
+The five alternatives are independent third-party projects. They are not
+part of rookie-cookies and are not shipped, installed, or supported by this
+repository; the links above go to each one's own upstream project. Questions
+about installing or running one of them belong in that project's tracker.
+
+[pycookiecheat]: https://github.com/n8henrie/pycookiecheat
+[get-cookie]: https://github.com/mherod/get-cookie
+[chrome-cookies-secure]: https://github.com/bertrandom/chrome-cookies-secure
+[yt-dlp-cookies]: https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/cookies.py
+[hackbrowserdata]: https://github.com/moonD4rk/HackBrowserData
+
+### Coming from chrome-cookies-secure
+
+[`chrome-cookies-secure`][chrome-cookies-secure] is a separate npm package with
+its own maintainers; `npm install rookie-cookies` does not install it, and
+rookie-cookies does not wrap it. If you want the same result from this
+project's Node.js binding ([`bindings/node`](bindings/node/README.md)),
+install `rookie-cookies` (Node ≥ 22) and run an ES module like this:
+
+```javascript
+// cookies.mjs — run with: node cookies.mjs
+import { jar, read, toNetscape } from "rookie-cookies";
+
+const url = "https://www.example.com/path/";
+
+// chrome.getCookiesPromised(url, "header", "Profile 2")
+const snapshot = await read({ browser: "chrome", profile: "Profile 2" });
+// Naming the top-level site sends the cookies of a first-party visit to url,
+// including CHIPS-partitioned ones. A bare-URL header(url) rejects with
+// rookieCode "incomplete_send_context" once the profile holds any
+// partitioned cookie, which an everyday Chrome profile often does.
+console.log(snapshot.header({ url, topLevelSite: "https://www.example.com" }));
+
+// chrome.getCookiesPromised(url, "curl") — Netscape cookie-file text.
+// Unlike that call, jar is not URL-filtered: it returns every cookie in the
+// selected profile.
+const cookies = await jar({ browser: "chrome" });
+console.log(toNetscape(cookies));
+```
+
+Differences to expect:
+
+- `profile` takes a profile directory name such as `"Default"` or
+  `"Profile 2"`, a display name, or a full profile path; a name that matches
+  no profile, or more than one, rejects instead of guessing. Omit it to get
+  the same default-profile choice as the legacy `chrome()` helper.
+- `read` and `jar` never filter by URL. `snapshot.header(...)` applies
+  domain, path, `Secure`, expiry, and `SameSite` matching for one request;
+  filter the `CookieObject[]` from `jar` yourself for other formats.
+- Records are `CookieObject` values (`domain`, `path`, `name`, `value`,
+  `expires`, `secure`, `httpOnly`, `sameSite`), not a name-to-value object,
+  a tough-cookie jar, or Puppeteer cookies. Map the fields if your HTTP client
+  or Puppeteer needs another shape.
+- No optional `keytar` / `win-dpapi` install is needed: keystore access and
+  Windows App-Bound `v20` recovery are built into the native module. See the
+  [Node.js guide](bindings/node/README.md) for profiles, timeouts, errors, and
+  the `appBound` option.
 
 ## Platforms and browsers
 
