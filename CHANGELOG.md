@@ -17,6 +17,18 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Chromium profile discovery honors the `UserDataDir` enterprise policy for
+  Chrome, Edge, Brave and Chromium on Windows (HKLM, then HKCU
+  `SOFTWARE\Policies\...`) and macOS (forced managed preferences). The policy
+  directory is ranked ahead of the default roots. Supported directory variables
+  are expanded (Windows: `${local_app_data}`, `${roaming_app_data}`,
+  `${global_app_data}`, `${profile}`, `${user_name}`; macOS: `${users}`,
+  `${documents}`, `${user_name}`); a value with any other variable, or one that
+  is not a plain absolute path after expansion (relative, `..`, device
+  namespace, alternate stream), is skipped with an informational
+  `user_data_dir_policy_rejected` discovery issue and the default roots still
+  apply, as in the browser. (#93)
+
 - Firefox on Linux now finds profiles that Firefox 147 and later create under
   `$XDG_CONFIG_HOME/mozilla/firefox` (`~/.config/mozilla/firefox` by default)
   when `~/.mozilla/firefox` does not exist, and the Flatpak equivalent under

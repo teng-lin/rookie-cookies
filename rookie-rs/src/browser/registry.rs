@@ -523,6 +523,8 @@ pub(crate) struct DiscoveryContext<F> {
   platform: PlatformId,
   home: Option<PathBuf>,
   env: BTreeMap<OsString, OsString>,
+  /// Where Chromium `UserDataDir` policy values come from.
+  user_data_dir_policy: chromium::UserDataDirPolicySource,
   fs: F,
 }
 
@@ -633,6 +635,13 @@ impl DiscoveryContext<RealDiscoveryFs> {
       platform,
       home,
       env,
+      // Unit tests stand for hypothetical hosts, so the real host's policy
+      // store must never leak into them.
+      user_data_dir_policy: if cfg!(test) {
+        chromium::UserDataDirPolicySource::none()
+      } else {
+        chromium::UserDataDirPolicySource::System
+      },
       fs: RealDiscoveryFs,
     })
   }
@@ -730,6 +739,11 @@ pub(crate) fn is_informational_discovery_issue(code: &str) -> bool {
       | "profile_has_no_cookie_source"
       | "profile_excluded_service_directory"
       | "safari_profile_discovery_degraded"
+      // The browser itself silently falls back to its default directory
+      // when it cannot use the policy, so an unusable policy is a
+      // diagnostic, never the reason a browser counts as failed.
+      | "user_data_dir_policy_read_failed"
+      | "user_data_dir_policy_rejected"
   )
 }
 

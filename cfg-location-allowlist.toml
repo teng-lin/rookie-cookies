@@ -88,6 +88,13 @@ paths = [
   # Windows App-Bound COM reflective injection
   "rookie-rs/src/windows/appbound/browser_path.rs",
   "rookie-rs/src/windows/appbound/injector.rs",
+
+  # Chromium UserDataDir policy store (#93): selection gates plus the
+  # Windows registry / macOS CFPreferences readers.
+  "rookie-rs/src/browser/registry/chromium/user_data_dir_policy/mod.rs",
+  "rookie-rs/src/browser/registry/chromium/user_data_dir_policy/macos.rs",
+  "rookie-rs/src/browser/registry/chromium/user_data_dir_policy/windows.rs",
+  "rookie-rs/src/browser/registry/chromium/user_data_dir_policy/other.rs",
 ]
 
 [grandfathered]
