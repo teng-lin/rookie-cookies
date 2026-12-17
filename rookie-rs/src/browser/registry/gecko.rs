@@ -712,15 +712,18 @@ mod tests {
   }
 
   #[test]
-  fn linux_gecko_profiles_preserve_snap_native_flatpak_installation_priority() {
+  fn linux_gecko_profiles_preserve_snap_native_xdg_flatpak_installation_priority() {
     let temp = TempDir::new("gecko-installation-order");
+    // XDG_CONFIG_HOME is unset, so `firefox-xdg` resolves to `{home}/.config`.
     let context = context_for(PlatformId::Linux, temp.path().to_path_buf(), []);
     let registry = embedded_registry().expect("registry");
     let definition = browser_definition(registry, PlatformId::Linux, "firefox").expect("Firefox");
     let names = [
       ("firefox-snap", "Zulu"),
       ("firefox-native", "Alpha"),
+      ("firefox-xdg", "Yankee"),
       ("firefox-flatpak", "Beta"),
+      ("firefox-flatpak-xdg", "Xray"),
     ];
     let mut expected = Vec::new();
     for (root_id, name) in names {
@@ -752,6 +755,143 @@ mod tests {
         .collect::<Vec<_>>(),
       expected
     );
+  }
+
+  /// Seeds one declared default profile, `Profiles/<name>`, under `root`.
+  fn seed_declared_gecko_profile(root: &Path, name: &str) -> PathBuf {
+    let profile = root.join("Profiles").join(name);
+    seed_empty_gecko_database(&profile);
+    std::fs::write(
+      root.join("profiles.ini"),
+      format!("[Profile0]\nName={name}\nPath=Profiles/{name}\nDefault=1\n"),
+    )
+    .expect("write profiles.ini");
+    profile.canonicalize().expect("canonical profile")
+  }
+
+  #[test]
+  fn linux_firefox_discovers_profiles_under_xdg_config_home() {
+    // Firefox 147+ with no `~/.mozilla/firefox` creates profiles.ini under
+    // `$XDG_CONFIG_HOME/mozilla/firefox`. Point XDG_CONFIG_HOME outside the
+    // home so the root can only have come from the variable.
+    let temp = TempDir::new("gecko-xdg-config-home");
+    let xdg_config = temp.path().join("xdg-config");
+    let context = context_for(
+      PlatformId::Linux,
+      temp.path().join("home"),
+      [("XDG_CONFIG_HOME", xdg_config.clone())],
+    );
+    let root = browser_root(&context, "firefox", "firefox-xdg");
+    assert_eq!(root, xdg_config.join("mozilla/firefox"));
+    let profile = seed_declared_gecko_profile(&root, "xdg-default");
+
+    let mut listing = discover_gecko_with_context(&context, "firefox").expect("discover Firefox");
+    assert_eq!(listing.profiles.len(), 1);
+    assert_eq!(listing.profiles[0].identity.path, profile);
+    assert!(listing.profiles[0].identity.is_default);
+    assert_eq!(
+      listing.profiles[0].identity.installation_path,
+      root.canonicalize().expect("canonical XDG root")
+    );
+
+    // The named-API selector reaches it too, so `firefox()` is no longer empty.
+    select_legacy_gecko_profile(&mut listing);
+    assert_eq!(listing.profiles.len(), 1);
+    assert_eq!(listing.profiles[0].identity.path, profile);
+  }
+
+  #[test]
+  fn linux_firefox_xdg_root_ignores_empty_and_relative_xdg_config_home() {
+    let temp = TempDir::new("gecko-xdg-fallback");
+    let home = temp.path().join("home");
+    let expected = home.join(".config/mozilla/firefox");
+    for value in ["", "relative/config"] {
+      let context = context_for(
+        PlatformId::Linux,
+        home.clone(),
+        [("XDG_CONFIG_HOME", PathBuf::from(value))],
+      );
+      assert_eq!(
+        browser_root(&context, "firefox", "firefox-xdg"),
+        expected,
+        "XDG_CONFIG_HOME={value:?} must fall back to {{home}}/.config"
+      );
+    }
+    let profile = seed_declared_gecko_profile(&expected, "fallback");
+    let context = context_for(
+      PlatformId::Linux,
+      home,
+      [("XDG_CONFIG_HOME", PathBuf::from("relative/config"))],
+    );
+    let listing = discover_gecko_with_context(&context, "firefox").expect("discover Firefox");
+    assert_eq!(
+      listing
+        .profiles
+        .iter()
+        .map(|profile| profile.identity.path.clone())
+        .collect::<Vec<_>>(),
+      [profile]
+    );
+  }
+
+  #[test]
+  fn linux_firefox_legacy_root_outranks_xdg_root() {
+    // Firefox itself keeps using `~/.mozilla/firefox` whenever it exists, so
+    // when both roots hold a default profile the legacy one is listed first
+    // and is the one the named API picks.
+    let temp = TempDir::new("gecko-legacy-before-xdg");
+    let xdg_config = temp.path().join("xdg-config");
+    let context = context_for(
+      PlatformId::Linux,
+      temp.path().join("home"),
+      [("XDG_CONFIG_HOME", xdg_config)],
+    );
+    let xdg = seed_declared_gecko_profile(&browser_root(&context, "firefox", "firefox-xdg"), "xdg");
+    let legacy = seed_declared_gecko_profile(
+      &browser_root(&context, "firefox", "firefox-native"),
+      "legacy",
+    );
+
+    let mut listing = discover_gecko_with_context(&context, "firefox").expect("discover Firefox");
+    assert_eq!(
+      listing
+        .profiles
+        .iter()
+        .map(|profile| profile.identity.path.clone())
+        .collect::<Vec<_>>(),
+      [legacy.clone(), xdg]
+    );
+    assert!(
+      listing.profiles[0].identity.installation_priority
+        < listing.profiles[1].identity.installation_priority
+    );
+    select_legacy_gecko_profile(&mut listing);
+    assert_eq!(listing.profiles.len(), 1);
+    assert_eq!(listing.profiles[0].identity.path, legacy);
+  }
+
+  #[test]
+  fn linux_firefox_discovers_flatpak_xdg_profiles() {
+    // Flatpak points XDG_CONFIG_HOME at `~/.var/app/<app-id>/config` inside
+    // the sandbox, regardless of the host value, so a fresh Flatpak Firefox
+    // 147+ keeps its profiles under that directory.
+    let temp = TempDir::new("gecko-flatpak-xdg");
+    let home = temp.path().join("home");
+    let context = context_for(
+      PlatformId::Linux,
+      home.clone(),
+      [("XDG_CONFIG_HOME", temp.path().join("host-config"))],
+    );
+    let root = browser_root(&context, "firefox", "firefox-flatpak-xdg");
+    assert_eq!(
+      root,
+      home.join(".var/app/org.mozilla.firefox/config/mozilla/firefox")
+    );
+    let profile = seed_declared_gecko_profile(&root, "flatpak");
+
+    let listing = discover_gecko_with_context(&context, "firefox").expect("discover Firefox");
+    assert_eq!(listing.profiles.len(), 1);
+    assert_eq!(listing.profiles[0].identity.path, profile);
   }
 
   #[test]

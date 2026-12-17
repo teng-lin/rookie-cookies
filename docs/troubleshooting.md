@@ -117,6 +117,29 @@ temporary `--user-data-dir`, and Chromium ignores that flag while the policy is
 set. On such machines the App-Bound injection attempt may open the managed
 profile or hand off to a running browser instead of completing; the elevated
 fallback and other decryption tiers are unaffected.
+## Firefox on Linux finds no profiles
+
+Discovery reads `profiles.ini` from each of these roots, in this order, and
+lists every profile it finds. The named `firefox()` helper picks from the first
+root that has a usable profile:
+
+1. `~/snap/firefox/common/.mozilla/firefox` (Snap)
+2. `~/.mozilla/firefox`
+3. `$XDG_CONFIG_HOME/mozilla/firefox`, or `~/.config/mozilla/firefox` when
+   `XDG_CONFIG_HOME` is unset, empty, or relative (Firefox 147 and later)
+4. `~/.var/app/org.mozilla.firefox/.mozilla/firefox` (Flatpak)
+5. `~/.var/app/org.mozilla.firefox/config/mozilla/firefox` (Flatpak, Firefox
+   147 and later)
+
+Firefox 147 and later create new profiles under the XDG config directory only
+when `~/.mozilla/firefox` does not exist, and keep using `~/.mozilla/firefox`
+when it does, so the legacy root is listed first. The Snap package forces the
+legacy location. If your profile lives somewhere else, pass its
+`cookies.sqlite` to the direct-path API.
+
+LibreWolf (`~/.librewolf`), Zen (`~/.zen`) and Cachy (`~/.cachy`) are built
+with a dotted profile directory, which keeps them on that path in every
+version.
 
 ## macOS Safari permission denied
 

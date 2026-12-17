@@ -617,9 +617,13 @@ impl DiscoveryContext<RealDiscoveryFs> {
       } else {
         &["XDG_CONFIG_HOME", "CHROME_CONFIG_HOME"]
       };
-      let has_alternative = alternative_keys
-        .iter()
-        .any(|key| environment_value(platform, &env, key).is_some_and(|value| !value.is_empty()));
+      // A relative XDG_CONFIG_HOME is ignored by `xdg_config_home`, so it
+      // cannot stand in for HOME either.
+      let has_alternative = alternative_keys.iter().any(|key| {
+        environment_value(platform, &env, key).is_some_and(|value| {
+          !value.is_empty() && (*key != "XDG_CONFIG_HOME" || Path::new(value).has_root())
+        })
+      });
       if !has_alternative {
         bail!(
           "{home_key} is not set, and no alternative discovery root ({}) is available either",
@@ -650,9 +654,15 @@ impl<F> DiscoveryContext<F> {
       .map(PathBuf::from)
   }
 
+  /// `$XDG_CONFIG_HOME`, or `{home}/.config` when it is unset, empty, or
+  /// relative. The XDG Base Directory spec says a relative value is invalid
+  /// and must be ignored, and Firefox does exactly that; a relative path would
+  /// otherwise resolve against this process's working directory, which says
+  /// nothing about where the browser put its profiles.
   fn xdg_config_home(&self) -> Option<PathBuf> {
     self
       .env_path("XDG_CONFIG_HOME")
+      .filter(|path| path.has_root())
       .or_else(|| self.home.as_ref().map(|home| home.join(".config")))
   }
 
