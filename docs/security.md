@@ -77,6 +77,13 @@ WebAssembly backend to native release dependency graphs. `fallible_uint`
 retains the unsigned-integer fixture conversions supported by the previous
 release.
 
+RUSTSEC-2026-0459 (SQLite before 3.54.0 can return uninitialized page-cache
+memory for a database and `-wal` pair with mismatched page sizes) affects the
+bundled 3.53.2. The fix, `libsqlite3-sys` 0.39, is only reachable through
+`rusqlite` 0.41 or later, which requires Rust 1.89, above the workspace's 1.88
+MSRV. The advisory is deferred in `security/audit-exceptions.toml`, with its
+exploitability assessment, until 2027-03-15 or until the MSRV moves.
+
 ### Maintenance policy
 
 The maintainers are the security owner. They must re-check this inventory:
